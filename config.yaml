@@ -1,0 +1,120 @@
+seed: 65
+
+# This file defines the real runtime behavior of the rebuilt project.
+# 这个文件定义了项目运行时真正采用的行为。
+
+data:
+  # Data root is kept relative so this rebuilt project can reuse the original dataset.
+  # 数据根目录写成相对路径，便于直接复用原项目数据。
+  root: ../data
+  train_images: train/images
+  train_masks: train/masks
+  val_images: val/images
+  val_masks: val/masks
+  # All images and masks are resized to this square size before entering the model.
+  # 所有图像与标签在进入模型前都会统一到这个方形尺寸。
+  input_size: 512
+  num_classes: 19
+  class_names:
+    - background
+    - skin
+    - nose
+    - eye_g
+    - l_eye
+    - r_eye
+    - l_brow
+    - r_brow
+    - l_ear
+    - r_ear
+    - mouth
+    - u_lip
+    - l_lip
+    - hair
+    - hat
+    - ear_r
+    - neck_l
+    - neck
+    - cloth
+  flip_pairs:
+    - [4, 5]
+    - [6, 7]
+    - [8, 9]
+  # Internal validation is split from train data when enabled in train.use_internal_val.
+  # 当 train.use_internal_val 打开时，会从训练集内部切出这部分比例做验证。
+  val_split: 0.05
+  num_workers: 2
+  pin_memory: true
+
+model:
+  # These channels determine the width of the lightweight encoder.
+  # 这些通道数决定轻量编码器各层的宽度。
+  encoder_channels: [33, 64, 97, 126, 170]
+  expand_ratio: 4
+  use_se: false
+  max_trainable_params: 1821085
+
+train:
+  epochs: 100
+  batch_size: 50
+  drop_last: true
+  use_amp: true
+  use_internal_val: true
+  # After training, run inference on data/val/images using best.pt.
+  # 训练结束后，使用 best.pt 对 data/val/images 做一次推理。
+  run_val_data: true
+  lr: 0.002
+  weight_decay: 0.0004
+  min_lr: 0.000005
+  save_dir: runs/baseline
+
+validation:
+  use_tta: true
+
+loss:
+  dice_weight: 0.8
+  dice_present_only: true
+  ignore_index: null
+  boundary:
+    # Boundary loss is computed from class transitions in the target mask.
+    # 边界损失来自标签图中的类别跃迁位置。
+    enabled: true
+    weight: 0.2
+    pos_weight: 4.0
+    warmup_epochs: 5
+    pred_scale: 4.0
+  ce_weighting:
+    # Weighted CE helps alleviate class imbalance.
+    # 加权 CE 用来缓解类别不平衡。
+    enabled: true
+    stats_json: ../experiments/mask_stats.json
+    key: recommended_weighted_ce.weights
+    min_weight: 0.1
+    max_weight: 4.0
+    normalize_mean_one: false
+
+augmentation:
+  hflip_prob: 0.5
+  rotation_deg: 15
+  resize_scale: [0.75, 1.05]
+  resize_ratio: [0.9, 1.1]
+  color_jitter:
+    brightness: 0.25
+    contrast: 0.2
+    saturation: 0.2
+    hue: 0.05
+    prob: 0.75
+  gaussian_blur:
+    prob: 0.1
+    sigma: [0.1, 1.5]
+
+inference:
+  batch_size: 20
+  # Validation and inference share the same TTA core implementation.
+  # 验证和推理共用同一套 TTA 实现。
+  tta_enabled: true
+  # Horizontal flip TTA is now enabled in the active recipe.
+  # 当前生效配方中，水平翻转 TTA 也默认开启。
+  tta_flip: true
+  tta_scales: [0.75, 1.0, 1.25]
+  output_dir: outputs
+  output_ext: .png
